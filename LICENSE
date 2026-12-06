@@ -19,9 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----------------------------------------------------------------------------
-This license covers the original work in this repository (control-center/,
-blink/, restore_original.py and documentation). It does NOT cover backup/,
-which contains third-party firmware under its own licenses (GPL-2.0 and the
-LUFA/Dean Camera permissive license). See backup/README.md.
