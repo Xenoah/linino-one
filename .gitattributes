@@ -1,0 +1,3 @@
+# Files are deployed to the Linino (Linux) - keep LF even on Windows checkouts
+* text=auto eol=lf
+*.hex text eol=lf

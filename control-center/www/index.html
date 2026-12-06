@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linino Control Center</title>
+<style>
+:root{
+  --bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--line:#2a3342;--text:#e6edf3;--mute:#8b98a9;
+  --acc:#3fb6a8;--warn:#e3b341;--bad:#f85149;--good:#3fb950;
+  --c0:#4ea8ff;--c1:#3fb950;--c2:#e3b341;--c3:#f778ba;--c4:#a371f7;--c5:#ff7b48;
+  --r:12px;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI",sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:16px;align-items:center;flex-wrap:wrap;
+  padding:12px 20px;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;letter-spacing:.02em}
+header h1 span{color:var(--acc)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);display:inline-block;margin-right:6px;vertical-align:middle}
+.dot.on{background:var(--good);box-shadow:0 0 8px var(--good)}
+.hmeta{color:var(--mute);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap}
+.hmeta b{color:var(--text);font-weight:600}
+main{padding:18px 20px 40px;display:grid;gap:16px;grid-template-columns:repeat(12,1fr);max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.card h2{margin:0 0 12px;font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.s12{grid-column:span 12}.s8{grid-column:span 8}.s6{grid-column:span 6}.s4{grid-column:span 4}
+@media(max-width:1100px){.s8,.s6,.s4{grid-column:span 12}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--panel2);border-radius:10px;padding:10px 12px}
+.stat .k{font-size:11.5px;color:var(--mute)}
+.stat .v{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.stat .v small{font-size:12px;color:var(--mute);font-weight:400}
+.bar{height:5px;background:#0b0f14;border-radius:3px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .4s}
+canvas{display:block;width:100%}
+.chartwrap{position:relative;background:#0b0f14;border-radius:10px;border:1px solid var(--line)}
+.adcgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}
+@media(max-width:700px){.adcgrid{grid-template-columns:repeat(3,1fr)}}
+.adc{background:var(--panel2);border-radius:10px;padding:8px 10px;cursor:pointer;border:1px solid transparent;user-select:none}
+.adc.off{opacity:.35}
+.adc .n{font-size:12px;font-weight:700}
+.adc .v{font-family:var(--mono);font-size:18px}
+.adc .u{font-family:var(--mono);font-size:11.5px;color:var(--mute)}
+.seg{display:inline-flex;background:var(--panel2);border-radius:8px;padding:2px;gap:2px}
+.seg button{background:none;border:0;color:var(--mute);padding:4px 10px;border-radius:6px;cursor:pointer;font:inherit;font-size:12px}
+.seg button.on{background:var(--line);color:var(--text)}
+button.btn,.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#04201c;font-weight:650}
+.btn.sm{padding:3px 9px;font-size:12px}
+.btn.danger:hover{border-color:var(--bad);color:var(--bad)}
+input,select{background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;min-width:0}
+input:focus,select:focus{outline:none;border-color:var(--acc)}
+.pins{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
+.pin{background:var(--panel2);border-radius:10px;padding:10px;border:1px solid transparent;transition:border-color .2s}
+.pin.hi{border-color:var(--good)}
+.pin .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pin .nm{font-weight:700;font-family:var(--mono);font-size:15px}
+.pin .nm sup{color:var(--acc);font-size:9px;margin-left:3px}
+.led{width:14px;height:14px;border-radius:50%;background:#2b333f;border:1px solid #3a4452;transition:all .15s}
+.led.on{background:var(--good);border-color:var(--good);box-shadow:0 0 10px var(--good)}
+.led.pwm{background:var(--c2);border-color:var(--c2)}
+.pin .ctl{display:flex;gap:6px;align-items:center;min-height:30px}
+.pin input[type=range]{width:100%;accent-color:var(--c2);padding:0;border:0;background:none}
+.sw{position:relative;width:42px;height:24px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#2b333f;border-radius:12px;cursor:pointer;transition:.2s}
+.sw span:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#cfd8e3;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--good)}
+.sw input:checked+span:before{transform:translateX(18px);background:#fff}
+.rules{display:flex;flex-direction:column;gap:8px}
+.rule{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:10px;padding:9px 12px;border-left:3px solid var(--line)}
+.rule.active{border-left-color:var(--good)}
+.rule.err{border-left-color:var(--bad)}
+.rule .txt{flex:1;font-size:13px;min-width:0}
+.rule .txt b{font-weight:650}
+.rule code{font-family:var(--mono);background:#0b0f14;padding:1px 6px;border-radius:5px;font-size:12px}
+.builder{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.builder .lbl{color:var(--mute);font-size:12px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{background:#0b0f14;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer}
+.chip:hover{border-color:var(--acc);color:var(--acc)}
+.log{font-family:var(--mono);font-size:12px;max-height:300px;overflow:auto;background:#0b0f14;border-radius:10px;padding:8px 10px}
+.log div{padding:2px 0;border-bottom:1px solid #141a22;white-space:pre-wrap;word-break:break-word}
+.log .t{color:var(--mute);margin-right:8px}
+.log .rule{all:unset;color:var(--c4)}
+.log .error{color:var(--bad)}.log .warn{color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;font-size:12px}
+.tblwrap{overflow-x:auto;max-height:280px;overflow-y:auto}
+.sig{display:inline-flex;gap:2px;align-items:flex-end;height:14px;vertical-align:middle;margin-right:6px}
+.sig i{width:4px;background:#2b333f;border-radius:1px}
+.sig i.on{background:var(--acc)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--mute);font-size:12.5px}
+.big-btn{display:flex;align-items:center;gap:12px;background:var(--panel2);border-radius:10px;padding:10px 12px}
+.big-btn .led{width:22px;height:22px}
+.toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid var(--acc);border-radius:10px;padding:10px 14px;z-index:20;max-width:340px;box-shadow:0 8px 30px rgba(0,0,0,.4);animation:fade 3.5s forwards}
+@keyframes fade{0%,85%{opacity:1}100%{opacity:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="dot" id="conn"></span>Linino <span>Control Center</span></h1>
+  <div class="hmeta">
+    <div>host <b id="h-host">-</b></div>
+    <div>IP <b id="h-ip">-</b></div>
+    <div>Wi-Fi <b id="h-ssid">-</b></div>
+    <div><b id="h-time">-</b></div>
+  </div>
+</header>
+
+<main>
+  <!-- System -->
+  <section class="card s12">
+    <h2>システム</h2>
+    <div class="stats">
+      <div class="stat"><div class="k">CPU</div><div class="v" id="s-cpu">-</div><div class="bar"><i id="b-cpu"></i></div></div>
+      <div class="stat"><div class="k">メモリ使用</div><div class="v" id="s-mem">-</div><div class="bar"><i id="b-mem"></i></div></div>
+      <div class="stat"><div class="k">Load avg</div><div class="v" id="s-load">-</div></div>
+      <div class="stat"><div class="k">Wi-Fi 信号</div><div class="v" id="s-sig">-</div><div class="bar"><i id="b-sig"></i></div></div>
+      <div class="stat"><div class="k">通信速度</div><div class="v" id="s-rate">-</div></div>
+      <div class="stat"><div class="k">稼働時間</div><div class="v" id="s-up">-</div></div>
+      <div class="stat"><div class="k">Flash 空き</div><div class="v" id="s-flash">-</div></div>
+      <div class="stat"><div class="k">サーバ RSS</div><div class="v" id="s-rss">-</div></div>
+    </div>
+    <div class="chartwrap" style="margin-top:12px"><canvas id="syschart" height="70"></canvas></div>
+  </section>
+
+  <!-- Analog -->
+  <section class="card s8">
+    <h2>アナログ入力 A0–A5 <span class="sp"></span>
+      <span class="seg" id="range"><button data-s="30">30s</button><button data-s="60" class="on">1分</button><button data-s="300">5分</button><button data-s="600">10分</button></span>
+      <button class="btn sm" id="csv">CSV</button>
+    </h2>
+    <div class="chartwrap"><canvas id="adcchart" height="260"></canvas></div>
+    <div class="adcgrid" id="adcgrid"></div>
+    <div class="muted" style="margin-top:8px">クリックで表示切替。何も繋いでいない端子はノイズで値がふらつきます（10bit / 5V基準）。</div>
+  </section>
+
+  <!-- Onboard + capture -->
+  <section class="card s4">
+    <h2>オンボード</h2>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="big-btn"><div class="led" id="btn-led"></div><div><b>WLANボタン</b><div class="muted">押すと点灯（5秒以上の長押しはWi-Fiリセットなので注意）</div></div></div>
+      <div class="big-btn"><label class="sw"><input type="checkbox" id="led13"><span></span></label><div><b>D13 LED</b><div class="muted">MCU側のLED</div></div><span class="sp" style="flex:1"></span><button class="btn sm" id="blink13">点滅</button></div>
+      <div class="big-btn"><label class="sw"><input type="checkbox" id="ledusb"><span></span></label><div><b>USB LED</b><div class="muted">Linux(AR9331)側のLED</div></div></div>
+    </div>
+    <h2 style="margin-top:18px">モールス送信</h2>
+    <div class="row">
+      <input id="morse" value="HELLO LININO" maxlength="64" style="flex:1">
+      <select id="morsepin"><option>D13</option><option value="LED_usb">USB LED</option></select>
+      <button class="btn pri" id="morsego">送信</button>
+    </div>
+    <div class="muted" id="morsestat" style="margin-top:6px">&nbsp;</div>
+    <h2 style="margin-top:18px">高速キャプチャ</h2>
+    <div class="row">
+      <select id="capch"></select>
+      <select id="capn"><option value="200">200点</option><option value="500" selected>500点</option><option value="1000">1000点</option></select>
+      <button class="btn" id="capgo">取得</button>
+    </div>
+    <div class="chartwrap" style="margin-top:8px"><canvas id="capchart" height="120"></canvas></div>
+    <div class="muted" id="capinfo" style="margin-top:4px">&nbsp;</div>
+  </section>
+
+  <!-- Digital -->
+  <section class="card s12">
+    <h2>デジタル I/O <span class="sp"></span><span class="muted" style="text-transform:none;letter-spacing:0">IN / OUT / PWM を切替 ・ <sup style="color:var(--acc)">~</sup> = PWM対応</span></h2>
+    <div class="pins" id="pins"></div>
+  </section>
+
+  <!-- Rules -->
+  <section class="card s8">
+    <h2>オートメーション <span class="sp"></span><span class="muted" style="text-transform:none;letter-spacing:0">200msごとに評価・本体に保存</span></h2>
+    <div class="presets" id="presets"></div>
+    <div class="rules" id="rules"></div>
+    <div class="builder" id="builder">
+      <span class="lbl">もし</span>
+      <select id="r-src"></select>
+      <select id="r-op"><option>&gt;</option><option>&lt;</option><option>==</option><option>!=</option></select>
+      <input id="r-val" value="600" style="width:80px">
+      <span class="lbl">なら</span>
+      <select id="r-act">
+        <option value="set">出力をセット</option><option value="toggle">トグル</option><option value="pwm">PWMデューティ</option>
+        <option value="blink">点滅</option><option value="morse">モールス</option><option value="log">ログ</option><option value="follow">PWMを追従(マップ)</option>
+      </select>
+      <select id="r-target"></select>
+      <input id="r-arg" value="1" style="width:110px" placeholder="値">
+      <input id="r-else" style="width:80px" placeholder="else値">
+      <input id="r-name" style="width:140px" placeholder="ルール名">
+      <button class="btn pri" id="r-add">追加</button>
+    </div>
+  </section>
+
+  <!-- Log -->
+  <section class="card s4">
+    <h2>イベントログ <span class="sp"></span><button class="btn sm" id="logclr">クリア</button></h2>
+    <div class="log" id="log"></div>
+  </section>
+
+  <!-- Tools -->
+  <section class="card s6">
+    <h2>Wi-Fi スキャン <span class="sp"></span><button class="btn sm" id="wscan">スキャン</button></h2>
+    <div class="tblwrap"><table><thead><tr><th>SSID</th><th>信号</th><th>ch</th><th>暗号</th></tr></thead><tbody id="wtbl"><tr><td colspan="4" class="muted">「スキャン」で周囲のAPを表示</td></tr></tbody></table></div>
+  </section>
+  <section class="card s6">
+    <h2>I²C スキャン <span class="sp"></span><button class="btn sm" id="iscan">スキャン</button></h2>
+    <div id="i2c" class="muted">SDA=D2 / SCL=D3。センサーを繋いでスキャンするとアドレスが出ます。</div>
+    <div class="pins" id="i2cgrid" style="grid-template-columns:repeat(16,1fr);gap:3px;margin-top:10px"></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const COLORS = ['--c0','--c1','--c2','--c3','--c4','--c5'].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+let S = null, hist = [], sysHist = [], lastT = 0, lastEv = 0, rangeSec = 60, visible = [1,1,1,1,1,1], online = false, capData = null;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const j = await r.json();
+  if (j.error) { toast('エラー: ' + j.error); throw new Error(j.error); }
+  return j;
+}
+function toast(msg) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 3600); }
+const fmtUp = s => { const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60); return (d ? d+'d ' : '') + h + 'h ' + m + 'm'; };
+const volts = raw => (raw * 5 / 1023).toFixed(2);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- canvas helpers ---------- */
+function fit(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = +cv.getAttribute('height');
+  cv.style.height = h + 'px';
+  if (cv.width !== w*dpr) { cv.width = w*dpr; cv.height = h*dpr; }
+  const c = cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); return [c, w, h];
+}
+function grid(c, w, h, ymax, ylabels, pad) {
+  c.clearRect(0,0,w,h); c.strokeStyle = '#1d2531'; c.fillStyle = '#5d6b7c'; c.font = '10px ui-monospace,monospace'; c.lineWidth = 1;
+  ylabels.forEach(v => { const y = pad + (h-2*pad) * (1 - v/ymax); c.beginPath(); c.moveTo(34,y); c.lineTo(w-6,y); c.stroke(); c.fillText(v, 4, y+3); });
+}
+function drawAdc() {
+  const [c, w, h] = fit($('#adcchart')), pad = 10;
+  grid(c, w, h, 1023, [0,256,512,768,1023], pad);
+  if (!hist.length) return;
+  const tEnd = hist[hist.length-1][0], tStart = tEnd - rangeSec, X = t => 34 + (w-40) * (t - tStart) / rangeSec, Y = v => pad + (h-2*pad) * (1 - v/1023);
+  const pts = hist.filter(s => s[0] >= tStart);
+  for (let ch = 0; ch < 6; ch++) {
+    if (!visible[ch]) continue;
+    c.strokeStyle = COLORS[ch]; c.lineWidth = 1.6; c.beginPath();
+    pts.forEach((s, i) => { const x = X(s[0]), y = Y(s[ch+1]); i ? c.lineTo(x,y) : c.moveTo(x,y); });
+    c.stroke();
+  }
+  c.fillStyle = '#5d6b7c'; c.fillText('-' + rangeSec + 's', 38, h-2); c.fillText('now', w-28, h-2);
+}
+function drawSys() {
+  const [c, w, h] = fit($('#syschart')), pad = 6;
+  grid(c, w, h, 100, [0,50,100], pad);
+  if (sysHist.length < 2) return;
+  const n = sysHist.length, X = i => 34 + (w-40) * i / (n-1), Y = v => pad + (h-2*pad) * (1 - v/100);
+  [[1,'#3fb6a8','CPU %'],[2,'#a371f7','MEM %']].forEach(([k, col, lbl], j) => {
+    c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath();
+    sysHist.forEach((s, i) => i ? c.lineTo(X(i), Y(s[k])) : c.moveTo(X(i), Y(s[k]))); c.stroke();
+    c.fillStyle = col; c.fillText(lbl, w - 110 + j*52, 12);
+  });
+}
+function drawCap() {
+  const [c, w, h] = fit($('#capchart')), pad = 8;
+  grid(c, w, h, 1023, [0,512,1023], pad);
+  if (!capData) return;
+  const d = capData.data, ch = S ? S.analog.indexOf(capData.ch) : 0;
+  c.strokeStyle = COLORS[ch] || COLORS[0]; c.lineWidth = 1.2; c.beginPath();
+  d.forEach((v, i) => { const x = 34 + (w-40) * i / (d.length-1), y = pad + (h-2*pad) * (1 - v/1023); i ? c.lineTo(x,y) : c.moveTo(x,y); });
+  c.stroke();
+}
+
+/* ---------- render state ---------- */
+function renderAdc() {
+  const g = $('#adcgrid');
+  if (!g.children.length) {
+    S.analog.forEach((a, i) => {
+      const d = document.createElement('div'); d.className = 'adc'; d.style.borderColor = COLORS[i] + '55';
+      d.innerHTML = `<div class="n" style="color:${COLORS[i]}">${a}</div><div class="v">-</div><div class="u">-</div>`;
+      d.onclick = () => { visible[i] ^= 1; d.classList.toggle('off', !visible[i]); drawAdc(); };
+      g.appendChild(d);
+    });
+    $('#capch').innerHTML = S.analog.map(a => `<option>${a}</option>`).join('');
+  }
+  S.adc.forEach((v, i) => { const d = g.children[i]; d.children[1].textContent = v; d.children[2].textContent = volts(v) + ' V'; });
+}
+
+function pinCard(p) {
+  const pwm = S.pwm_pins.includes(p);
+  const d = document.createElement('div'); d.className = 'pin'; d.id = 'pin-' + p;
+  d.innerHTML = `<div class="top"><span class="nm">${p}${pwm ? '<sup>~</sup>' : ''}</span><span class="led"></span></div>
+    <div class="seg" style="margin-bottom:8px">${['in','out'].concat(pwm ? ['pwm'] : []).map(m => `<button data-m="${m}">${m.toUpperCase()}</button>`).join('')}</div>
+    <div class="ctl"></div>`;
+  d.querySelectorAll('.seg button').forEach(b => b.onclick = () => api('/api/pin', {pin:p, mode:b.dataset.m}).then(poll));
+  return d;
+}
+function renderPins() {
+  const box = $('#pins');
+  if (!box.children.length) S.digital.forEach(p => box.appendChild(pinCard(p)));
+  S.digital.forEach(p => {
+    const cfg = S.pins[p], d = $('#pin-' + p), led = d.querySelector('.led'), ctl = d.querySelector('.ctl');
+    d.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.m === cfg.mode));
+    const level = cfg.mode === 'in' ? S.din[p] : cfg.mode === 'out' ? cfg.value : null;
+    led.className = 'led' + (cfg.mode === 'pwm' ? (cfg.duty > 0 ? ' pwm' : '') : level ? ' on' : '');
+    if (cfg.mode === 'pwm') led.style.opacity = .25 + cfg.duty/133; else led.style.opacity = 1;
+    d.classList.toggle('hi', !!level);
+    if (ctl.dataset.mode !== cfg.mode) {
+      ctl.dataset.mode = cfg.mode;
+      if (cfg.mode === 'in') ctl.innerHTML = `<span class="muted">入力: <b class="lv"></b></span>`;
+      else if (cfg.mode === 'out') {
+        ctl.innerHTML = `<label class="sw"><input type="checkbox"><span></span></label><span class="muted lv"></span>`;
+        ctl.querySelector('input').onchange = e => api('/api/pin', {pin:p, value:e.target.checked ? 1 : 0}).then(poll);
+      } else {
+        ctl.innerHTML = `<input type="range" min="0" max="100"><span class="muted lv" style="width:40px;text-align:right"></span>`;
+        const r = ctl.querySelector('input'); let tm;
+        r.oninput = () => { ctl.querySelector('.lv').textContent = r.value + '%'; clearTimeout(tm); tm = setTimeout(() => api('/api/pin', {pin:p, duty:+r.value}), 60); };
+        r.onpointerdown = () => r.dataset.drag = 1; r.onpointerup = () => delete r.dataset.drag;
+      }
+    }
+    const lv = ctl.querySelector('.lv');
+    if (cfg.mode === 'in') lv.textContent = S.din[p] ? 'HIGH' : 'LOW';
+    else if (cfg.mode === 'out') { ctl.querySelector('input').checked = !!cfg.value; lv.textContent = cfg.value ? 'HIGH' : 'LOW'; }
+    else { const r = ctl.querySelector('input'); if (!r.dataset.drag && document.activeElement !== r) r.value = cfg.duty; lv.textContent = (r.dataset.drag ? r.value : cfg.duty) + '%'; }
+  });
+  $('#led13').checked = S.pins.D13.mode === 'out' && !!S.pins.D13.value;
+  $('#ledusb').checked = !!S.pins.LED_usb.value;
+  $('#btn-led').className = 'led' + (S.button ? ' on' : '');
+}
+
+const SRC_LABEL = {button:'WLANボタン', cpu:'CPU%', signal:'Wi-Fi信号dBm', time:'時刻(HH:MM)'};
+const ACT_LABEL = {set:'セット', toggle:'トグル', pwm:'PWM', blink:'点滅', morse:'モールス', log:'ログ', follow:'追従'};
+const tgtLabel = t => t === 'LED_usb' ? 'USB LED' : t;
+function ruleText(r) {
+  const src = SRC_LABEL[r.src] || r.src;
+  if (r.act === 'follow') return `<b>${esc(r.name || '追従')}</b> — <code>${tgtLabel(r.target)}</code> の明るさが <code>${src}</code> に追従 (${r.lo ?? 0}–${r.hi ?? 1023}${r.invert ? ', 反転' : ''})`;
+  let then = `<code>${tgtLabel(r.target || '')}</code> を ${ACT_LABEL[r.act]}`;
+  if (['set','pwm'].includes(r.act)) then += ` = <code>${esc(r.arg)}${r.act === 'pwm' ? '%' : ''}</code>` + (r.else !== undefined && r.else !== '' ? ` / それ以外 <code>${esc(r.else)}</code>` : '');
+  if (r.act === 'blink') then += ` ×${esc(r.arg)}`;
+  if (r.act === 'morse') then = `<code>${tgtLabel(r.target || 'D13')}</code> で「${esc(r.arg)}」をモールス`;
+  if (r.act === 'log') then = `ログ「${esc(r.arg)}」`;
+  return `<b>${esc(r.name || 'ルール')}</b> — もし <code>${src} ${esc(r.op)} ${esc(r.val)}</code> なら ${then}`;
+}
+let rulesSig = '';
+function renderRules() {
+  const sig = JSON.stringify(S.rules);
+  if (sig === rulesSig) return; rulesSig = sig;
+  const box = $('#rules');
+  box.innerHTML = S.rules.length ? '' : '<div class="muted">ルールはまだありません。上のプリセットか下のビルダーで追加。</div>';
+  S.rules.forEach((r, i) => {
+    const d = document.createElement('div'); d.className = 'rule' + (r.active ? ' active' : '') + (r.error ? ' err' : '');
+    d.innerHTML = `<label class="sw"><input type="checkbox" ${r.enabled !== false ? 'checked' : ''}><span></span></label><div class="txt">${ruleText(r)}</div><button class="btn sm danger">削除</button>`;
+    d.querySelector('input').onchange = e => { const rs = cleanRules(); rs[i].enabled = e.target.checked; saveRules(rs); };
+    d.querySelector('button').onclick = () => { const rs = cleanRules(); rs.splice(i, 1); saveRules(rs); };
+    box.appendChild(d);
+  });
+}
+const cleanRules = () => S.rules.map(r => { const o = {...r}; delete o.active; delete o.error; return o; });
+const saveRules = rs => api('/api/rules', {rules: rs}).then(poll);
+
+function fillBuilder() {
+  const srcs = S.analog.concat(S.digital, ['button','cpu','signal','time']);
+  $('#r-src').innerHTML = srcs.map(s => `<option value="${s}">${SRC_LABEL[s] || s}</option>`).join('');
+  updateTargets();
+}
+function updateTargets() {
+  const act = $('#r-act').value, pwmOnly = ['pwm','follow'].includes(act);
+  const tg = pwmOnly ? S.pwm_pins : S.digital.concat(['LED_usb']);
+  $('#r-target').innerHTML = tg.map(t => `<option value="${t}">${tgtLabel(t)}</option>`).join('');
+  if (!pwmOnly) $('#r-target').value = 'D13';
+  $('#r-target').style.display = act === 'log' ? 'none' : '';
+  $('#r-else').style.display = ['set','pwm'].includes(act) ? '' : 'none';
+  const ph = {set:'1 か 0', toggle:'', pwm:'0-100', blink:'回数', morse:'テキスト', log:'メッセージ', follow:'lo-hi (例 0-1023)'};
+  $('#r-arg').placeholder = ph[act]; $('#r-arg').value = {set:'1', pwm:'100', blink:'3', morse:'SOS', log:'triggered', follow:'0-1023', toggle:''}[act];
+  $('#r-else').value = act === 'set' ? '0' : act === 'pwm' ? '0' : '';
+  const hideCond = act === 'follow';
+  ['#r-op','#r-val'].forEach(s => $(s).style.display = hideCond ? 'none' : '');
+}
+$('#r-act').onchange = updateTargets;
+$('#r-add').onclick = () => {
+  const act = $('#r-act').value;
+  const r = {name: $('#r-name').value || ('rule ' + (S.rules.length + 1)), enabled: true, src: $('#r-src').value, op: $('#r-op').value, val: $('#r-val').value, act, target: $('#r-target').value, arg: $('#r-arg').value};
+  if (['set','pwm'].includes(act) && $('#r-else').value !== '') r.else = $('#r-else').value;
+  if (act === 'follow') { const [lo, hi] = (r.arg || '0-1023').split('-').map(Number); r.lo = lo || 0; r.hi = hi || 1023; delete r.op; delete r.val; }
+  if (act === 'log') delete r.target;
+  saveRules(cleanRules().concat([r])); $('#r-name').value = '';
+};
+const PRESETS = [
+  ['ボタンで D13 トグル', {name:'ボタン→D13', src:'button', op:'==', val:'1', act:'toggle', target:'D13'}],
+  ['A0 > 600 で D13 点灯', {name:'A0しきい値', src:'A0', op:'>', val:'600', act:'set', target:'D13', arg:'1', else:'0'}],
+  ['D3 の明るさを A0 に追従', {name:'A0→D3 調光', src:'A0', act:'follow', target:'D3', lo:0, hi:1023}],
+  ['CPU > 80% で USB LED', {name:'CPU高負荷', src:'cpu', op:'>', val:'80', act:'set', target:'LED_usb', arg:'1', else:'0'}],
+  ['ボタンで SOS', {name:'SOS', src:'button', op:'==', val:'1', act:'morse', target:'D13', arg:'SOS'}],
+  ['D2 が HIGH でログ', {name:'D2監視', src:'D2', op:'==', val:'1', act:'log', arg:'D2 went HIGH'}],
+];
+$('#presets').innerHTML = PRESETS.map((p, i) => `<span class="chip" data-i="${i}">＋ ${p[0]}</span>`).join('');
+$('#presets').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; saveRules(cleanRules().concat([{enabled:true, ...PRESETS[i][1]}])); toast('ルール追加: ' + PRESETS[i][0]); };
+
+function renderSys() {
+  const s = S.sys, w = S.wifi; if (!s.cpu && s.cpu !== 0) return;
+  $('#h-host').textContent = s.hostname; $('#h-ip').textContent = w.ip || '-'; $('#h-ssid').textContent = w.ssid || '-'; $('#h-time').textContent = s.time;
+  $('#s-cpu').innerHTML = s.cpu.toFixed(0) + '<small> %</small>'; $('#b-cpu').style.width = s.cpu + '%';
+  const mp = 100 * s.mem_used / s.mem_total;
+  $('#s-mem').innerHTML = (s.mem_used/1024).toFixed(1) + '<small> / ' + (s.mem_total/1024).toFixed(0) + ' MB</small>'; $('#b-mem').style.width = mp + '%';
+  $('#s-load').textContent = s.load[0];
+  if (w.signal) { $('#s-sig').innerHTML = w.signal + '<small> dBm</small>'; const q = Math.max(0, Math.min(100, 2 * (w.signal + 100))); $('#b-sig').style.width = q + '%'; $('#b-sig').style.background = q > 60 ? 'var(--good)' : q > 35 ? 'var(--warn)' : 'var(--bad)'; }
+  $('#s-rate').innerHTML = (w.bitrate || '-') + '<small> Mbps</small>';
+  $('#s-up').textContent = fmtUp(s.uptime);
+  $('#s-flash').innerHTML = (s.flash_free/1024).toFixed(1) + '<small> MB</small>';
+  $('#s-rss').innerHTML = (s.rss/1024).toFixed(1) + '<small> MB</small>';
+  const busy = S.busy; $('#morsestat').textContent = busy ? '送信中: ' + (busy === true ? 'パターン' : busy) : ' ';
+}
+
+function renderLog(evs) {
+  const box = $('#log'), atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 5;
+  evs.forEach(e => {
+    const d = document.createElement('div'), t = new Date(e.t * 1000).toTimeString().slice(0, 8);
+    d.innerHTML = `<span class="t">${t}</span><span class="${e.level}">${esc(e.msg)}</span>`; box.appendChild(d);
+    if (e.level === 'rule' && lastEv) toast(e.msg);
+  });
+  while (box.children.length > 300) box.firstChild.remove();
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- polling ---------- */
+async function poll() {
+  try {
+    const st = await api('/api/state?ev=' + lastEv);
+    const first = !S; S = st;
+    if (first) { fillBuilder(); }
+    if (st.events.length) { renderLog(st.events); lastEv = st.events[st.events.length - 1].id; }
+    renderAdc(); renderPins(); renderRules(); renderSys();
+    setOnline(true);
+  } catch (e) { setOnline(false); }
+}
+async function pollHist() {
+  try {
+    const h = await api('/api/history?since=' + lastT);
+    if (lastT === 0 && h.sys.length) sysHist = h.sys;
+    if (h.adc.length) { hist = hist.concat(h.adc); lastT = hist[hist.length - 1][0]; if (hist.length > 3000) hist = hist.slice(-3000); }
+    if (S && S.sys.cpu !== undefined) { const last = sysHist[sysHist.length - 1]; const now = Math.floor(Date.now() / 1000); if (!last || now - last[0] >= 1) { sysHist.push([now, S.sys.cpu, 100 * S.sys.mem_used / S.sys.mem_total]); if (sysHist.length > 600) sysHist.shift(); } }
+    drawAdc(); drawSys();
+  } catch (e) {}
+}
+function setOnline(v) { if (v !== online) { online = v; $('#conn').classList.toggle('on', v); } }
+setInterval(poll, 600); setInterval(pollHist, 500); poll(); pollHist(); drawCap();
+window.addEventListener('resize', () => { drawAdc(); drawSys(); drawCap(); });
+
+/* ---------- controls ---------- */
+$('#range').onclick = e => { const s = e.target.dataset.s; if (!s) return; rangeSec = +s; $('#range').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); drawAdc(); };
+$('#led13').onchange = e => api('/api/pin', {pin:'D13', mode:'out', value:e.target.checked ? 1 : 0}).then(poll);
+$('#ledusb').onchange = e => api('/api/pin', {pin:'LED_usb', value:e.target.checked ? 1 : 0}).then(poll);
+$('#blink13').onclick = () => api('/api/blink', {pin:'D13', n:6});
+$('#morsego').onclick = () => api('/api/morse', {text:$('#morse').value, pin:$('#morsepin').value}).then(() => toast('モールス送信開始'));
+$('#logclr').onclick = () => $('#log').innerHTML = '';
+$('#capgo').onclick = async () => {
+  $('#capinfo').textContent = '取得中…';
+  capData = await api('/api/capture?ch=' + $('#capch').value + '&n=' + $('#capn').value);
+  const d = capData.data, mn = Math.min(...d), mx = Math.max(...d), avg = d.reduce((a, b) => a + b, 0) / d.length;
+  $('#capinfo').textContent = `${capData.n}点 / ${(capData.seconds * 1000).toFixed(0)}ms (${capData.rate} S/s)  min ${mn} max ${mx} avg ${avg.toFixed(1)}`;
+  drawCap();
+};
+$('#csv').onclick = () => {
+  const rows = ['time,' + S.analog.join(',')].concat(hist.map(s => [new Date(s[0] * 1000).toISOString()].concat(s.slice(1)).join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], {type:'text/csv'})); a.download = 'linino-adc.csv'; a.click();
+};
+$('#wscan').onclick = async () => {
+  $('#wtbl').innerHTML = '<tr><td colspan="4" class="muted">スキャン中…</td></tr>';
+  const r = await api('/api/wifiscan');
+  const ch = f => f ? (f >= 5000 ? (f - 5000) / 5 : f === 2484 ? 14 : (f - 2407) / 5) : '-';
+  $('#wtbl').innerHTML = r.aps.map(a => { const q = Math.max(0, Math.min(4, Math.round((a.signal + 95) / 10)));
+    return `<tr><td>${a.assoc ? '★ ' : ''}${esc(a.ssid || '(hidden)')}</td><td><span class="sig">${[1,2,3,4].map(i => `<i class="${i <= q ? 'on' : ''}" style="height:${i*3+2}px"></i>`).join('')}</span>${a.signal} dBm</td><td>${ch(a.freq)}</td><td>${a.secure ? '🔒' : 'open'}</td></tr>`; }).join('') || '<tr><td colspan="4">見つかりません</td></tr>';
+};
+$('#iscan').onclick = async () => {
+  $('#i2c').textContent = 'スキャン中…';
+  const r = await api('/api/i2cscan');
+  $('#i2c').innerHTML = r.found.length ? '検出: ' + r.found.map(a => '<code>0x' + a.toString(16).padStart(2, '0') + '</code>').join(' ') : 'デバイスは見つかりませんでした（0x08–0x77）';
+  const g = $('#i2cgrid'); g.innerHTML = '';
+  for (let a = 0; a < 128; a++) { const d = document.createElement('div'); const ok = r.found.includes(a), valid = a >= 8 && a < 0x78;
+    d.style.cssText = `font:10px var(--mono);text-align:center;padding:3px 0;border-radius:4px;background:${ok ? 'var(--good)' : valid ? 'var(--panel2)' : 'transparent'};color:${ok ? '#04201c' : '#4a5566'}`;
+    d.textContent = a.toString(16).padStart(2, '0'); g.appendChild(d); }
+};
+</script>
+</body>
+</html>

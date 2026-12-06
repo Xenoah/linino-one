@@ -1,0 +1,14 @@
+#!/bin/sh /etc/rc.common
+# Linino Control Center (http://<board>:8080)
+START=99
+STOP=10
+PID=/var/run/linino-cc.pid
+
+start() {
+	start-stop-daemon -S -b -m -p $PID -x /usr/bin/python -- -u /usr/lib/linino-cc/server.py
+}
+
+stop() {
+	start-stop-daemon -K -p $PID -s TERM
+	rm -f $PID
+}
