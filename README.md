@@ -72,3 +72,10 @@ python restore_original.py
 - `mcu_flash_original.hex` … 32KB 全域（ブートローダ含む、再読込で一致確認済み）
 - `mcu_flash_original_app.hex` … 0x0000–0x6FFF のみ（復元用、ブートローダは触らない）
 - `mcu_eeprom_original.hex` … EEPROM 1KB
+- `source/` … 吸い出したファームのソース（アーカイブ）
+- 中身の特定結果とライセンスは [backup/README.md](backup/README.md)
+  - アプリ領域 = lininoIO（[linino/bathos-mcuio](https://github.com/linino/bathos-mcuio) `8608339`, GPL-2.0）
+  - ブートローダ = Arduino 公式 `Caterina-Yun-noblink.hex` と完全一致（LUFA / Dean Camera の permissive license）
+
+## ライセンス
+[MIT](LICENSE)。ただし `backup/` は対象外で、各ファームウェアのライセンス（GPL-2.0 / LUFA）に従う。
