@@ -77,5 +77,8 @@ python restore_original.py
   - アプリ領域 = lininoIO（[linino/bathos-mcuio](https://github.com/linino/bathos-mcuio) `8608339`, GPL-2.0）
   - ブートローダ = Arduino 公式 `Caterina-Yun-noblink.hex` と完全一致（LUFA / Dean Camera の permissive license）
 
+> [!WARNING]
+> `backup/` のファームウェアは**非公式の吸い出し**で、権利者・メーカーとは無関係・無承認。**予告なく削除・非公開にすることがあります。**
+
 ## ライセンス
-[MIT](LICENSE)。ただし `backup/` は対象外で、各ファームウェアのライセンス（GPL-2.0 / LUFA）に従う。
+[MIT](LICENSE)。ただし `backup/` は対象外で、各ファームウェアのライセンス（GPL-2.0 / avr-libc BSD / LUFA 系 permissive）に従う。一覧は [backup/LICENSES.md](backup/LICENSES.md)。
